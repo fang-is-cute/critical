@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣歷史戳戳樂 & 水果百科</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 戳戳樂卡片 3D 效果 */
+        .poke-card {
+            perspective: 1000px;
+            height: 160px;
+        }
+        .poke-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .poke-card.popped .poke-card-inner {
+            transform: rotateY(180deg);
+        }
+        .poke-front, .poke-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            padding: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        .poke-front {
+            background: linear-gradient(135deg, #fbbf24, #d97706);
+            border: 3px dashed #78350f;
+            color: #78350f;
+        }
+        .poke-back {
+            background-color: #ffffff;
+            color: #1f2937;
+            transform: rotateY(180deg);
+            border: 2px solid #e5e7eb;
+        }
+        .hole-effect {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, transparent 30%, rgba(0,0,0,0.05) 100%);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+    <!-- 導航欄 -->
+    <nav class="bg-white shadow-md mb-6 sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto flex justify-around p-4">
+            <button onclick="showTab('history')" class="nav-btn font-bold text-orange-600 border-b-2 border-orange-600 pb-1 px-4" id="btn-history">歷史戳戳樂</button>
+            <button onclick="showTab('fruit')" class="nav-btn font-bold text-gray-500 hover:text-orange-600 pb-1 px-4" id="btn-fruit">50種水果百科</button>
+        </div>
+    </nav>
+
+    <div class="max-w-4xl mx-auto px-4 pb-12">
+        
+        <!-- 分頁一：歷史戳戳樂 -->
+        <section id="tab-history" class="tab-content">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">🇹🇼 台灣歷史大事件戳戳樂</h1>
+                <p class="text-gray-600">回顧 1980-2000 改變台灣的關鍵時刻。點擊紙面戳破它！</p>
+                <button onclick="resetGame()" class="mt-4 bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-6 rounded-full shadow-md transition">
+                    重新修補紙面 (重置)
+                </button>
+            </div>
+            <div id="game-grid" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <!-- 由 JS 生成 -->
+            </div>
+        </section>
+
+        <!-- 分頁二：水果列表 -->
+        <section id="tab-fruit" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center">
+                    <span class="mr-2">🍎</span> 50 種水果資料百科
+                </h2>
+                
+                <div class="mb-6 relative">
+                    <input type="text" id="fruitSearch" onkeyup="filterFruits()" 
+                           placeholder="搜尋水果中文、英文或分類..." 
+                           class="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    <span class="absolute left-3 top-3.5 text-gray-400">🔍</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-700 uppercase text-sm">
+                                <th class="p-3 border-b">編號</th>
+                                <th class="p-3 border-b">中文名稱</th>
+                                <th class="p-3 border-b">英文名稱</th>
+                                <th class="p-3 border-b">分類</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fruit-table-body" class="text-gray-600">
+                            <!-- 由 JS 生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // --- 歷史事件資料 ---
+        const historyData = [
+            { clue: "審判與血淚", year: "1980", event: "美麗島大審 / 林宅血案" },
+            { clue: "台灣矽谷誕生", year: "1980", event: "新竹科學園區成立" },
+            { clue: "太平洋的槍聲", year: "1984", event: "江南案" },
+            { clue: "消失的百億", year: "1985", event: "十信案金融風暴" },
+            { clue: "圓山的突破", year: "1986", event: "民主進步黨成立" },
+            { clue: "38年的禁錮", year: "1987", event: "解嚴 / 開放探親" },
+            { clue: "強人時代謝幕", year: "1988", event: "蔣經國逝世 / 李登輝繼任" },
+            { clue: "燃燒的自由", year: "1989", event: "鄭南榕自焚事件" },
+            { clue: "廣場的百合花", year: "1990", event: "野百合學運" },
+            { clue: "告別戰爭狀態", year: "1991", event: "終止動員戡亂時期" },
+            { clue: "星加坡的握手", year: "1993", event: "辜汪會談" },
+            { clue: "首長出頭天", year: "1994", event: "首屆省市長民選" },
+            { clue: "一卡保健康", year: "1995", event: "全民健保開辦" },
+            { clue: "飛彈下的選票", year: "1996", event: "首次總統直選" },
+            { clue: "社會的集體傷痕", year: "1997", event: "白曉燕命案" },
+            { clue: "1:47 的惡夢", year: "1999", event: "921 大地震" }
+        ];
+
+        // --- 50種水果資料 ---
+        const fruits = [
+            {id:1, zh:"香蕉", en:"Banana", type:"熱帶"}, {id:2, zh:"鳳梨", en:"Pineapple", type:"熱帶"},
+            {id:3, zh:"芒果", en:"Mango", type:"熱帶"}, {id:4, zh:"芭樂", en:"Guava", type:"熱帶"},
+            {id:5, zh:"木瓜", en:"Papaya", type:"熱帶"}, {id:6, zh:"蓮霧", en:"Wax Apple", type:"熱帶"},
+            {id:7, zh:"荔枝", en:"Lychee", type:"熱帶"}, {id:8, zh:"龍眼", en:"Longan", type:"熱帶"},
+            {id:9, zh:"火龍果", en:"Dragon Fruit", type:"熱帶"}, {id:10, zh:"百香果", en:"Passion Fruit", type:"熱帶"},
+            {id:11, zh:"釋迦", en:"Sugar Apple", type:"熱帶"}, {id:12, zh:"楊桃", en:"Starfruit", type:"熱帶"},
+            {id:13, zh:"棗子", en:"Jujube", type:"熱帶"}, {id:14, zh:"椰子", en:"Coconut", type:"熱帶"},
+            {id:15, zh:"榴槤", en:"Durian", type:"熱帶"}, {id:16, zh:"山竹", en:"Mangosteen", type:"熱帶"},
+            {id:17, zh:"波羅蜜", en:"Jackfruit", type:"熱帶"}, {id:18, zh:"紅毛丹", en:"Rambutan", type:"熱帶"},
+            {id:19, zh:"甘蔗", en:"Sugarcane", type:"熱帶"}, {id:20, zh:"酪梨", en:"Avocado", type:"熱帶"},
+            {id:21, zh:"草莓", en:"Strawberry", type:"莓果"}, {id:22, zh:"藍莓", en:"Blueberry", type:"莓果"},
+            {id:23, zh:"蔓越莓", en:"Cranberry", type:"莓果"}, {id:24, zh:"覆盆子", en:"Raspberry", type:"莓果"},
+            {id:25, zh:"桑椹", en:"Mulberry", type:"莓果"}, {id:26, zh:"黑莓", en:"Blackberry", type:"莓果"},
+            {id:27, zh:"葡萄", en:"Grape", type:"漿果"}, {id:28, zh:"奇異果", en:"Kiwi", type:"漿果"},
+            {id:29, zh:"醋栗", en:"Gooseberry", type:"漿果"}, {id:30, zh:"無花果", en:"Fig", type:"漿果"},
+            {id:31, zh:"柳橙", en:"Orange", type:"柑橘"}, {id:32, zh:"橘子", en:"Tangerine", type:"柑橘"},
+            {id:33, zh:"檸檬", en:"Lemon", type:"柑橘"}, {id:34, zh:"柚子", en:"Pomelo", type:"柑橘"},
+            {id:35, zh:"葡萄柚", en:"Grapefruit", type:"柑橘"}, {id:36, zh:"金桔", en:"Kumquat", type:"柑橘"},
+            {id:37, zh:"萊姆", en:"Lime", type:"柑橘"}, {id:38, zh:"蘋果", en:"Apple", type:"溫帶"},
+            {id:39, zh:"梨子", en:"Pear", type:"溫帶"}, {id:40, zh:"水蜜桃", en:"Peach", type:"核果"},
+            {id:41, zh:"李子", en:"Plum", type:"核果"}, {id:42, zh:"櫻桃", en:"Cherry", type:"核果"},
+            {id:43, zh:"柿子", en:"Persimmon", type:"溫帶"}, {id:44, zh:"枇杷", en:"Loquat", type:"溫帶"},
+            {id:45, zh:"杏桃", en:"Apricot", type:"核果"}, {id:46, zh:"油桃", en:"Nectarine", type:"核果"},
+            {id:47, zh:"石榴", en:"Pomegranate", type:"溫帶"}, {id:48, zh:"西瓜", en:"Watermelon", type:"瓜類"},
+            {id:49, zh:"哈密瓜", en:"Cantaloupe", type:"瓜類"}, {id:50, zh:"香瓜", en:"Honeydew Melon", type:"瓜類"}
+        ];
+
+        // --- 分頁切換邏輯 ---
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabName).classList.remove('hidden');
+            
+            // 按鈕狀態切換
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-orange-600', 'border-b-2', 'border-orange-600');
+                btn.classList.add('text-gray-500');
+            });
+            document.getElementById('btn-' + tabName).classList.add('text-orange-600', 'border-b-2', 'border-orange-600');
+            document.getElementById('btn-' + tabName).classList.remove('text-gray-500');
+        }
+
+        // --- 戳戳樂初始化 ---
+        function createGrid() {
+            const grid = document.getElementById('game-grid');
+            grid.innerHTML = '';
+            historyData.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'poke-card';
+                card.innerHTML = `
+                    <div class="poke-card-inner" onclick="poke(this)">
+                        <div class="poke-front">
+                            <span class="text-3xl font-black opacity-20 mb-2">${index + 1}</span>
+                            <span class="font-bold text-lg">${item.clue}</span>
+                            <div class="hole-effect"></div>
+                        </div>
+                        <div class="poke-back">
+                            <span class="text-red-500 font-bold text-xs mb-1">${item.year}</span>
+                            <span class="text-gray-800 font-bold text-sm text-center px-1">${item.event}</span>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function poke(element) {
+            element.parentElement.classList.add('popped');
+        }
+
+        function resetGame() {
+            document.querySelectorAll('.poke-card').forEach(card => card.classList.remove('popped'));
+        }
+
+        // --- 水果列表初始化與搜尋 ---
+        function renderFruits(data) {
+            const tbody = document.getElementById('fruit-table-body');
+            tbody.innerHTML = '';
+            data.forEach(f => {
+                const row = `
+                    <tr class="hover:bg-orange-50 transition">
+                        <td class="p-3 border-b text-sm">${String(f.id).padStart(2, '0')}</td>
+                        <td class="p-3 border-b font-bold text-gray-800">${f.zh}</td>
+                        <td class="p-3 border-b italic">${f.en}</td>
+                        <td class="p-3 border-b"><span class="bg-orange-100 text-orange-700 text-xs px-2 py-1 rounded-full">${f.type}</span></td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        function filterFruits() {
+            const query = document.getElementById('fruitSearch').value.toLowerCase();
+            const filtered = fruits.filter(f => 
+                f.zh.includes(query) || 
+                f.en.toLowerCase().includes(query) || 
+                f.type.includes(query)
+            );
+            renderFruits(filtered);
+        }
+
+        // 初始化載入
+        window.onload = () => {
+            createGrid();
+            renderFruits(fruits);
+        };
+    </script>
+</body>
+</html>
